@@ -386,6 +386,31 @@ class TestWBF(unittest.TestCase):
         )
         np.testing.assert_allclose(scores, [0.9, 0.8])
 
+    def test_zero_weight_model_is_skipped(self):
+        # the second model has weight 0 and two overlapping boxes that form their own cluster
+        boxes_list = [[[0.1, 0.1, 0.5, 0.5]], [[0.6, 0.6, 0.9, 0.9], [0.61, 0.6, 0.9, 0.9]]]
+        scores_list = [[0.9], [0.8, 0.7]]
+        labels_list = [[0], [0, 0]]
+
+        for method in (weighted_boxes_fusion, non_maximum_weighted):
+            boxes, scores, labels = method(
+                boxes_list, scores_list, labels_list, weights=[1, 0], iou_thr=0.5, skip_box_thr=0.01
+            )
+            self.assertFalse(np.isnan(boxes).any(), method.__name__)
+            np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.5, 0.5]], err_msg=method.__name__)
+
+        boxes, scores, labels = weighted_boxes_fusion_3d(
+            [[[0.1, 0.1, 0.1, 0.5, 0.5, 0.5]], [[0.6, 0.6, 0.6, 0.9, 0.9, 0.9], [0.61, 0.6, 0.6, 0.9, 0.9, 0.9]]],
+            scores_list, labels_list, weights=[1, 0], iou_thr=0.5, skip_box_thr=0.01
+        )
+        np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.1, 0.5, 0.5, 0.5]])
+
+        boxes, scores, labels = weighted_boxes_fusion_1d(
+            [[[0.1, 0.5]], [[0.6, 0.9], [0.61, 0.9]]],
+            scores_list, labels_list, weights=[1, 0], iou_thr=0.5, skip_box_thr=0.01
+        )
+        np.testing.assert_allclose(boxes, [[0.1, 0.5]])
+
 
 if __name__ == "__main__":
     unittest.main()

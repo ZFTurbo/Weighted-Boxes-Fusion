@@ -21,6 +21,11 @@ def prefilter_boxes(boxes, scores, labels, weights, thr):
             print('Error. Length of boxes arrays not equal to length of labels array: {} != {}'.format(len(boxes[t]), len(labels[t])))
             exit()
 
+        # Boxes of a model with zero weight get zero confidence and would make
+        # the weighted average of their cluster divide by zero
+        if weights[t] == 0:
+            continue
+
         for j in range(len(boxes[t])):
             score = scores[t][j]
             if score < thr:
