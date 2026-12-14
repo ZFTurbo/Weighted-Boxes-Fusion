@@ -350,6 +350,25 @@ class TestWBF(unittest.TestCase):
         self.assertEqual(len(scores), 0)
         self.assertEqual(len(labels), 0)
         
+    def test_nms_float16_predictions(self):
+        boxes = np.array([[0, 0, 0.5, 0.5], [0, 0, 0.5, 0.5]], dtype=np.float16)
+        scores = np.array([0.5, 0.75], dtype=np.float16)
+        for box_type, score_type in [(np.float16, np.float32), (np.float32, np.float16), (np.float16, np.float16)]:
+            with self.subTest(box_type=box_type, score_type=score_type):
+                kept, confidence, labels = nms([boxes.astype(box_type)], [scores.astype(score_type)], [[1, 1]])
+                np.testing.assert_array_equal(kept, boxes[1:])
+                np.testing.assert_array_equal(confidence, [0.75])
+                np.testing.assert_array_equal(labels, [1])
+
+    def test_small_float16_boxes_keep_nonzero_area(self):
+        # The sides fit in float16, but their product rounds to zero.
+        box = np.array([[0, 0, 0.0001, 0.0001]], dtype=np.float16)
+        for suppress in (nms, soft_nms):
+            kept, confidence, labels = suppress([box], [[0.75]], [[1]])
+            np.testing.assert_array_equal(kept, box)
+            np.testing.assert_array_equal(confidence, [0.75])
+            np.testing.assert_array_equal(labels, [1])
+
     def test_nms_weights_do_not_change_input_scores(self):
         boxes_list = [[[0.1, 0.1, 0.4, 0.4]], [[0.5, 0.5, 0.8, 0.8]]]
         scores_list = [[0.9], [0.8]]
