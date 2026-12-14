@@ -4,6 +4,7 @@ __author__ = 'TatiGabru: https://kaggle.com/blondinka'
 
 import warnings
 import numpy as np
+from .ensemble_boxes_wbf import drop_zero_weight_models
 from .ensemble_boxes_wbf_rotated import polygon_clip, polygon_area
 
 
@@ -234,6 +235,10 @@ def weighted_boxes_fusion_quadrangle(
         print('Warning: incorrect number of weights {}. Must be: {}. Set weights equal to 1.'.format(len(weights), len(boxes_list)))
         weights = np.ones(len(boxes_list))
     weights = np.array(weights)
+    boxes_list, scores_list, labels_list, weights = drop_zero_weight_models(
+        boxes_list, scores_list, labels_list, weights)
+    if len(weights) == 0:
+        return np.zeros((0, 8)), np.zeros((0,)), np.zeros((0,))
 
     if conf_type not in ['avg', 'max', 'box_and_model_avg', 'absent_model_aware_avg']:
         print('Unknown conf_type: {}. Must be "avg", "max" or "box_and_model_avg", or "absent_model_aware_avg"'.format(conf_type))

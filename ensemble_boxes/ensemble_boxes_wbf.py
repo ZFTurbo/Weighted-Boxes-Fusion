@@ -7,6 +7,23 @@ import numpy as np
 from numba import njit
 
 
+def drop_zero_weight_models(boxes_list, scores_list, labels_list, weights):
+    """
+    Remove models with zero weight from the ensemble. Their boxes would get zero confidence
+    and make the weighted average of a cluster divide by zero. After this, weights=[1, 0] is
+    exactly equivalent to passing only the first model with weights=[1].
+    """
+    keep = [i for i in range(len(weights)) if weights[i] != 0]
+    if len(keep) == len(weights):
+        return boxes_list, scores_list, labels_list, weights
+    return (
+        [boxes_list[i] for i in keep],
+        [scores_list[i] for i in keep],
+        [labels_list[i] for i in keep],
+        weights[keep],
+    )
+
+
 def prefilter_boxes(boxes, scores, labels, weights, thr):
     # Create dict with boxes stored by its label
     new_boxes = dict()
@@ -221,6 +238,10 @@ def weighted_boxes_fusion(
         print('Warning: incorrect number of weights {}. Must be: {}. Set weights equal to 1.'.format(len(weights), len(boxes_list)))
         weights = np.ones(len(boxes_list))
     weights = np.array(weights)
+    boxes_list, scores_list, labels_list, weights = drop_zero_weight_models(
+        boxes_list, scores_list, labels_list, weights)
+    if len(weights) == 0:
+        return np.zeros((0, 4)), np.zeros((0,)), np.zeros((0,))
 
     if conf_type not in ['avg', 'max', 'box_and_model_avg', 'absent_model_aware_avg']:
         print('Unknown conf_type: {}. Must be "avg", "max" or "box_and_model_avg", or "absent_model_aware_avg"'.format(conf_type))

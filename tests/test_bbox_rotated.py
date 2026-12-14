@@ -62,6 +62,16 @@ class TestWBFRotated(unittest.TestCase):
         self.assertTrue(near_boundary, "Expected fused angle near +/-90, got {}".format(fused_angle))
         self.assertGreater(abs(fused_angle), 1.0)
 
+    def test_zero_weight_model_is_skipped(self):
+        boxes_list = [
+            [[0.20, 0.20, 0.10, 0.05, 0.0]],
+            [[0.70, 0.70, 0.10, 0.05, 10.0], [0.701, 0.70, 0.10, 0.05, 10.0]],
+        ]
+        boxes, scores, labels = weighted_boxes_fusion_rotated(
+            boxes_list, [[0.9], [0.8, 0.7]], [[0], [0, 0]], weights=[1, 0], iou_thr=0.5, skip_box_thr=0.01
+        )
+        np.testing.assert_allclose(boxes, [[0.20, 0.20, 0.10, 0.05, 0.0]])
+
     def test_low_iou_boxes_stay_separate(self):
         boxes_list = [
             [[0.10, 0.10, 0.10, 0.05, 0.0]],

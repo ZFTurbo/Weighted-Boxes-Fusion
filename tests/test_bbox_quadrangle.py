@@ -91,6 +91,16 @@ class TestWBFQuadrangle(unittest.TestCase):
         expected = np.array([[0.3, 0.4], [0.7, 0.4], [0.7, 0.6], [0.3, 0.6]])
         np.testing.assert_allclose(fused[np.lexsort(fused.T)], expected[np.lexsort(expected.T)], atol=1e-3)
 
+    def test_zero_weight_model_is_skipped(self):
+        boxes_list = [
+            [[0.1, 0.1, 0.3, 0.1, 0.3, 0.3, 0.1, 0.3]],
+            [[0.6, 0.6, 0.8, 0.6, 0.8, 0.8, 0.6, 0.8], [0.61, 0.6, 0.8, 0.6, 0.8, 0.8, 0.61, 0.8]],
+        ]
+        boxes, scores, labels = weighted_boxes_fusion_quadrangle(
+            boxes_list, [[0.9], [0.8, 0.7]], [[0], [0, 0]], weights=[1, 0], iou_thr=0.5, skip_box_thr=0.01
+        )
+        np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.3, 0.1, 0.3, 0.3, 0.1, 0.3]])
+
     def test_low_iou_boxes_stay_separate(self):
         boxes_list = [
             [[0.05, 0.05, 0.15, 0.05, 0.15, 0.15, 0.05, 0.15]],

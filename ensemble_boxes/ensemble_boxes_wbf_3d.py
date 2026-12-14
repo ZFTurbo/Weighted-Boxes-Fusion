@@ -4,6 +4,7 @@ __author__ = 'ZFTurbo: https://kaggle.com/zfturbo'
 
 import warnings
 import numpy as np
+from .ensemble_boxes_wbf import drop_zero_weight_models
 from numba import jit
 
 
@@ -181,6 +182,10 @@ def weighted_boxes_fusion_3d(boxes_list, scores_list, labels_list, weights=None,
         print('Warning: incorrect number of weights {}. Must be: {}. Set weights equal to 1.'.format(len(weights), len(boxes_list)))
         weights = np.ones(len(boxes_list))
     weights = np.array(weights)
+    boxes_list, scores_list, labels_list, weights = drop_zero_weight_models(
+        boxes_list, scores_list, labels_list, weights)
+    if len(weights) == 0:
+        return np.zeros((0, 6)), np.zeros((0,)), np.zeros((0,))
 
     if conf_type not in ['avg', 'max']:
         print('Error. Unknown conf_type: {}. Must be "avg" or "max". Use "avg"'.format(conf_type))
