@@ -4,6 +4,7 @@ __author__ = 'TatiGabru: https://kaggle.com/blondinka'
 
 import warnings
 import numpy as np
+from .ensemble_boxes_wbf import drop_zero_weight_models
 
 
 # Longest edge a rotated box can have in a normalized image: the diagonal
@@ -125,11 +126,6 @@ def prefilter_boxes(boxes, scores, labels, weights, thr):
         if len(boxes[t]) != len(labels[t]):
             print('Error. Length of boxes arrays not equal to length of labels array: {} != {}'.format(len(boxes[t]), len(labels[t])))
             exit()
-
-        # Boxes of a model with zero weight get zero confidence and would make
-        # the weighted average of their cluster divide by zero
-        if weights[t] == 0:
-            continue
 
         for j in range(len(boxes[t])):
             score = scores[t][j]
@@ -364,6 +360,10 @@ def weighted_boxes_fusion_rotated(
         print('Warning: incorrect number of weights {}. Must be: {}. Set weights equal to 1.'.format(len(weights), len(boxes_list)))
         weights = np.ones(len(boxes_list))
     weights = np.array(weights)
+    boxes_list, scores_list, labels_list, weights = drop_zero_weight_models(
+        boxes_list, scores_list, labels_list, weights)
+    if len(weights) == 0:
+        return np.zeros((0, 5)), np.zeros((0,)), np.zeros((0,))
 
     if conf_type not in ['avg', 'max', 'box_and_model_avg', 'absent_model_aware_avg']:
         print('Unknown conf_type: {}. Must be "avg", "max" or "box_and_model_avg", or "absent_model_aware_avg"'.format(conf_type))

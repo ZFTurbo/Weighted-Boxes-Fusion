@@ -411,6 +411,37 @@ class TestWBF(unittest.TestCase):
         )
         np.testing.assert_allclose(boxes, [[0.1, 0.5]])
 
+        boxes, scores, labels = weighted_boxes_fusion_experimental(
+            boxes_list, scores_list, labels_list, weights=[1, 0], iou_thr=0.5
+        )
+        self.assertFalse(np.isnan(boxes).any())
+        np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.5, 0.5]], atol=1e-6)
+
+    def test_zero_weight_model_equals_dropping_it(self):
+        # model 0 has two overlapping boxes, so its cluster is bigger than the number of non-zero models
+        boxes_a = [[0.1, 0.1, 0.5, 0.5], [0.11, 0.1, 0.5, 0.5]]
+        boxes_b = [[0.1, 0.1, 0.5, 0.5], [0.6, 0.6, 0.9, 0.9]]
+        for conf_type in ('avg', 'max', 'box_and_model_avg', 'absent_model_aware_avg'):
+            with_zero = weighted_boxes_fusion(
+                [boxes_a, boxes_b], [[0.9, 0.6], [0.8, 0.7]], [[0, 0], [0, 0]],
+                weights=[1, 0], iou_thr=0.5, conf_type=conf_type
+            )
+            dropped = weighted_boxes_fusion(
+                [boxes_a], [[0.9, 0.6]], [[0, 0]], weights=[1], iou_thr=0.5, conf_type=conf_type
+            )
+            for got, expected in zip(with_zero, dropped):
+                np.testing.assert_allclose(got, expected, err_msg=conf_type)
+            self.assertLessEqual(with_zero[1].max(), 1.0, conf_type)
+
+    def test_all_zero_weights_return_empty(self):
+        boxes_list = [[[0.1, 0.1, 0.5, 0.5]], [[0.1, 0.1, 0.5, 0.5]]]
+        scores_list = [[0.9], [0.8]]
+        labels_list = [[0], [0]]
+        for method in (weighted_boxes_fusion, non_maximum_weighted, weighted_boxes_fusion_experimental):
+            boxes, scores, labels = method(boxes_list, scores_list, labels_list, weights=[0, 0])
+            self.assertEqual(boxes.shape, (0, 4), method.__name__)
+            self.assertEqual(len(scores), 0, method.__name__)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,7 @@ http://openaccess.thecvf.com/content_ICCV_2017_workshops/papers/w14/Zhou_CAD_Sca
 
 import warnings
 import numpy as np
+from .ensemble_boxes_wbf import drop_zero_weight_models
 from numba import jit
 
 
@@ -47,11 +48,6 @@ def prefilter_boxes(boxes, scores, labels, weights, thr):
             print('Error. Length of boxes arrays not equal to length of labels array: {} != {}'.format(len(boxes[t]),
                                                                                                        len(labels[t])))
             exit()
-
-        # Boxes of a model with zero weight get zero confidence and would make
-        # the weighted average of their cluster divide by zero
-        if weights[t] == 0:
-            continue
 
         for j in range(len(boxes[t])):
             score = scores[t][j]
@@ -169,7 +165,12 @@ def non_maximum_weighted(boxes_list, scores_list, labels_list, weights=None, iou
     if len(weights) != len(boxes_list):
         print('Warning: incorrect number of weights {}. Must be: {}. Set weights equal to 1.'.format(len(weights), len(boxes_list)))
         weights = np.ones(len(boxes_list))
-    weights = np.array(weights) / max(weights)
+    weights = np.array(weights)
+    boxes_list, scores_list, labels_list, weights = drop_zero_weight_models(
+        boxes_list, scores_list, labels_list, weights)
+    if len(weights) == 0:
+        return np.zeros((0, 4)), np.zeros((0,)), np.zeros((0,))
+    weights = weights / max(weights)
     # for i in range(len(weights)):
     #     scores_list[i] = (np.array(scores_list[i]) * weights[i])
 
