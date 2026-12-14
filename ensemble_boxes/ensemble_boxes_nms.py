@@ -238,6 +238,13 @@ def nms_method(boxes, scores, labels, method=3, iou_thr=0.5, sigma=0.5, thresh=0
     scores = np.concatenate(filtered_scores)
     labels = np.concatenate(filtered_labels)
 
+    # Numba does not support float16 arrays, and small normalized areas
+    # can underflow in float16 before suppression.
+    if boxes.dtype == np.float16:
+        boxes = boxes.astype(np.float32)
+    if scores.dtype == np.float16:
+        scores = scores.astype(np.float32)
+
     # Fix coordinates and removed zero area boxes
     boxes, scores, labels = prepare_boxes(boxes, scores, labels)
 
