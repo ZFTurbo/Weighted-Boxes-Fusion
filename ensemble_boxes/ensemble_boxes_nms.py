@@ -62,7 +62,8 @@ def cpu_soft_nms_float(dets, sc, Nt, sigma, thresh, method):
     x1 = dets[:, 0]
     y2 = dets[:, 3]
     x2 = dets[:, 2]
-    scores = sc
+    # Decay is fractional even when all input confidences are integers.
+    scores = sc.astype(float) if sc.dtype.kind in 'biu' else sc
     areas = (x2 - x1) * (y2 - y1)
 
     reuse = np.issubdtype(areas.dtype, np.inexact)
