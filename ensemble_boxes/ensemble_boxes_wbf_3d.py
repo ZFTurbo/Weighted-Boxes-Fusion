@@ -213,7 +213,9 @@ def weighted_boxes_fusion_3d(boxes_list, scores_list, labels_list, weights=None,
 
         # Rescale confidence based on number of models and boxes
         for i in range(len(new_boxes)):
-            if not allows_overflow:
+            if conf_type == 'max':
+                weighted_boxes[i][1] = weighted_boxes[i][1] / weights.max()
+            elif not allows_overflow:
                 weighted_boxes[i][1] = weighted_boxes[i][1] * min(weights.sum(), len(new_boxes[i])) / weights.sum()
             else:
                 weighted_boxes[i][1] = weighted_boxes[i][1] * len(new_boxes[i]) / weights.sum()
