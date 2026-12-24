@@ -195,7 +195,7 @@ def weighted_boxes_fusion_experimental(
             bs = boxes[locations]
             if conf_type == 'avg':
                 new_boxes.append(len(bs))
-            elif conf_type in ['box_and_model_avg', 'absent_model_aware_avg']:
+            else:
                 new_boxes.append(bs)
             wb = get_weighted_box(bs, conf_type)
             weighted_boxes.append(wb)
