@@ -295,6 +295,23 @@ class TestWBF(unittest.TestCase):
         # 0.9 * 1 < 0.8 * 2, so the result is 0.8
         np.testing.assert_allclose(scores, [0.8])
 
+    def test_max_conf_type_experimental(self):
+        # one cluster with a box from each model, and one box that only the first model found
+        boxes_list = [[[0.1, 0.1, 0.5, 0.5], [0.6, 0.6, 0.9, 0.9]], [[0.1, 0.1, 0.5, 0.5]]]
+        scores_list = [[0.9, 0.7], [0.8]]
+        labels_list = [[0, 0], [0]]
+
+        for weights in (None, [2, 1]):
+            expected_boxes, expected_scores, expected_labels = weighted_boxes_fusion(
+                boxes_list, scores_list, labels_list, weights=weights, iou_thr=0.5, conf_type='max'
+            )
+            boxes, scores, labels = weighted_boxes_fusion_experimental(
+                boxes_list, scores_list, labels_list, weights=weights, iou_thr=0.5, conf_type='max'
+            )
+            np.testing.assert_allclose(scores, expected_scores, rtol=1e-6)
+            np.testing.assert_allclose(boxes, expected_boxes, atol=1e-6)
+            np.testing.assert_array_equal(labels, expected_labels)
+
     def test_empty_boxes_nms(self):
         boxes_list = [
             [
