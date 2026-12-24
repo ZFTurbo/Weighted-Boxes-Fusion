@@ -447,6 +447,23 @@ class TestWBF(unittest.TestCase):
         self.assertFalse(np.isnan(boxes).any())
         np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.5, 0.5]], atol=1e-6)
 
+    def test_3d_max_confidence_matches_2d(self):
+        # one cluster with a box from each model, and one box that only the first model found
+        boxes_list = [[[0.1, 0.1, 0.5, 0.5], [0.6, 0.6, 0.9, 0.9]], [[0.1, 0.1, 0.5, 0.5]]]
+        boxes_list_3d = [[[x1, y1, 0.1, x2, y2, 0.5] for x1, y1, x2, y2 in boxes] for boxes in boxes_list]
+        scores_list = [[0.9, 0.7], [0.8]]
+        labels_list = [[0, 0], [0]]
+
+        for weights in (None, [2, 1]):
+            _, expected, _ = weighted_boxes_fusion(
+                boxes_list, scores_list, labels_list, weights=weights, iou_thr=0.5, conf_type='max'
+            )
+            _, scores, _ = weighted_boxes_fusion_3d(
+                boxes_list_3d, scores_list, labels_list, weights=weights, iou_thr=0.5, conf_type='max'
+            )
+            np.testing.assert_allclose(expected, [0.9, 0.7], rtol=1e-6)
+            np.testing.assert_allclose(scores, expected, rtol=1e-6, err_msg=str(weights))
+
     def test_zero_weight_model_equals_dropping_it(self):
         # model 0 has two overlapping boxes, so its cluster is bigger than the number of non-zero models
         boxes_a = [[0.1, 0.1, 0.5, 0.5], [0.11, 0.1, 0.5, 0.5]]
