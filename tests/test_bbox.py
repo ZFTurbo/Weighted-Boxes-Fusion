@@ -382,6 +382,17 @@ class TestWBF(unittest.TestCase):
         np.testing.assert_allclose(first_scores, [0.6, 0.225])
         np.testing.assert_allclose(second_scores, first_scores)
         
+    def test_soft_nms_integer_scores_keep_fractional_decay(self):
+        # Both predictions are initially certain. IoU = 3/4, so the second
+        # confidence stays above the threshold for both decay methods.
+        boxes = [[[0, 0, 1, 1], [0, 0, 0.75, 1]]]
+        for method, expected in [(1, 0.25), (2, np.exp(-0.75 ** 2 / 0.5))]:
+            with self.subTest(method=method):
+                kept, scores, labels = soft_nms(boxes, [[1, 1]], [[2, 2]], method=method, thresh=0.1)
+                np.testing.assert_allclose(scores, [1, expected])
+                np.testing.assert_allclose(kept, boxes[0])
+                np.testing.assert_array_equal(labels, [2, 2])
+
     def test_soft_nms_returns_decayed_scores(self):
         # IoU of the two boxes is 0.084 / 0.096 = 0.875
         boxes_list = [[[0.1, 0.1, 0.4, 0.4], [0.12, 0.1, 0.42, 0.4]]]
