@@ -481,6 +481,32 @@ class TestWBF(unittest.TestCase):
             np.testing.assert_allclose(expected, [0.9, 0.7], rtol=1e-6)
             np.testing.assert_allclose(scores, expected, rtol=1e-6, err_msg=str(weights))
 
+    def test_3d_avg_confidence_does_not_depend_on_weights_scale(self):
+        # one cluster with a box from each model, and one box that only the first model found
+        boxes_list = [[[0.1, 0.1, 0.5, 0.5], [0.6, 0.6, 0.9, 0.9]], [[0.1, 0.1, 0.5, 0.5]]]
+        boxes_list_3d = [[[x1, y1, 0.1, x2, y2, 0.5] for x1, y1, x2, y2 in boxes] for boxes in boxes_list]
+        scores_list = [[0.9, 0.7], [0.8]]
+        labels_list = [[0, 0], [0]]
+
+        for weights in ([1, 1], [0.5, 0.5], [0.1, 0.1], [3, 3]):
+            with self.subTest(weights=weights):
+                _, expected, _ = weighted_boxes_fusion(
+                    boxes_list, scores_list, labels_list, weights=weights, iou_thr=0.5, conf_type='avg'
+                )
+                _, scores, _ = weighted_boxes_fusion_3d(
+                    boxes_list_3d, scores_list, labels_list, weights=weights, iou_thr=0.5, conf_type='avg'
+                )
+                np.testing.assert_allclose(expected, [0.85, 0.35], rtol=1e-6)
+                np.testing.assert_allclose(scores, expected, rtol=1e-6)
+
+    def test_3d_avg_confidence_is_not_inflated_by_extra_boxes(self):
+        # the first model found the same object twice, so the cluster has more boxes than there are models
+        box = [0.1, 0.1, 0.1, 0.5, 0.5, 0.5]
+        _, scores, _ = weighted_boxes_fusion_3d(
+            [[box, box], [box]], [[0.9, 0.9], [0.9]], [[0, 0], [0]], weights=[3, 3], iou_thr=0.5, conf_type='avg'
+        )
+        np.testing.assert_allclose(scores, [0.9], rtol=1e-6)
+
     def test_zero_weight_model_equals_dropping_it(self):
         # model 0 has two overlapping boxes, so its cluster is bigger than the number of non-zero models
         boxes_a = [[0.1, 0.1, 0.5, 0.5], [0.11, 0.1, 0.5, 0.5]]

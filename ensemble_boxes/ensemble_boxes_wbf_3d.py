@@ -216,7 +216,7 @@ def weighted_boxes_fusion_3d(boxes_list, scores_list, labels_list, weights=None,
             if conf_type == 'max':
                 weighted_boxes[i][1] = weighted_boxes[i][1] / weights.max()
             elif not allows_overflow:
-                weighted_boxes[i][1] = weighted_boxes[i][1] * min(weights.sum(), len(new_boxes[i])) / weights.sum()
+                weighted_boxes[i][1] = weighted_boxes[i][1] * min(len(weights), len(new_boxes[i])) / weights.sum()
             else:
                 weighted_boxes[i][1] = weighted_boxes[i][1] * len(new_boxes[i]) / weights.sum()
         overall_boxes.append(np.array(weighted_boxes))
