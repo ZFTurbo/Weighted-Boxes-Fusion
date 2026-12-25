@@ -24,6 +24,15 @@ def drop_zero_weight_models(boxes_list, scores_list, labels_list, weights):
     )
 
 
+def _sort_and_cap_scores(boxes, conf_type, allows_overflow):
+    # Repeated detections from a heavier model can push the average above one.
+    # Sort first so capping these scores preserves their relative ranking.
+    boxes = boxes[boxes[:, 1].argsort()[::-1]]
+    if conf_type == 'avg' and not allows_overflow:
+        np.minimum(boxes[:, 1], 1.0, out=boxes[:, 1])
+    return boxes
+
+
 def prefilter_boxes(boxes, scores, labels, weights, thr):
     # Create dict with boxes stored by its label
     new_boxes = dict()
@@ -296,7 +305,7 @@ def weighted_boxes_fusion(
                 weighted_boxes[i, 1] = weighted_boxes[i, 1] * len(clustered_boxes) / weights.sum()
         overall_boxes.append(weighted_boxes)
     overall_boxes = np.concatenate(overall_boxes, axis=0)
-    overall_boxes = overall_boxes[overall_boxes[:, 1].argsort()[::-1]]
+    overall_boxes = _sort_and_cap_scores(overall_boxes, conf_type, allows_overflow)
     boxes = overall_boxes[:, 4:]
     scores = overall_boxes[:, 1]
     labels = overall_boxes[:, 0]

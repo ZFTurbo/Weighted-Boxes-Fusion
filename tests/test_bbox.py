@@ -239,6 +239,26 @@ class TestWBF(unittest.TestCase):
         ## test for labels
         np.testing.assert_array_equal(labels, [1, 1, 0])
 
+    def test_avg_confidence_with_duplicate_boxes_from_the_heavier_model(self):
+        for method, box in [
+            (weighted_boxes_fusion, [0.1, 0.1, 0.3, 0.3]),
+            (weighted_boxes_fusion_experimental, [0.1, 0.1, 0.3, 0.3]),
+            (weighted_boxes_fusion_1d, [0.1, 0.3]),
+            (weighted_boxes_fusion_3d, [0.1, 0.1, 0.1, 0.3, 0.3, 0.3]),
+            (weighted_boxes_fusion_rotated, [0.3, 0.3, 0.2, 0.1, 0]),
+            (weighted_boxes_fusion_quadrangle, [0.1, 0.1, 0.3, 0.1, 0.3, 0.3, 0.1, 0.3]),
+        ]:
+            with self.subTest(method=method.__name__):
+                boxes = [[box] * 6, [box] * 3]
+                scores = [[0.99, 0.99, 0.9, 0.9, 0.6, 0.6], [0.99, 0.9, 0.6]]
+                labels = [[0, 0, 1, 1, 2, 2], [0, 1, 2]]
+                _, confidence, sorted_labels = method(boxes, scores, labels, weights=[3, 1])
+                np.testing.assert_allclose(confidence, [1.0, 1.0, 0.7])
+                np.testing.assert_array_equal(sorted_labels, [0, 1, 2])
+
+                _, uncapped, _ = method(boxes, scores, labels, weights=[3, 1], allows_overflow=True)
+                np.testing.assert_allclose(uncapped, [1.7325, 1.575, 1.05])
+
     def test_simple_case_for_all_methods(self):
         boxes_list = []
         scores_list = []
