@@ -532,6 +532,38 @@ class TestWBF(unittest.TestCase):
             self.assertEqual(boxes.shape, (0, 4), method.__name__)
             self.assertEqual(len(scores), 0, method.__name__)
 
+    def test_zero_scores_keep_box_coordinates(self):
+        # two overlapping boxes and one far away, all with a score of zero
+        a, b, c = [0.1, 0.1, 0.5, 0.5], [0.1, 0.1, 0.5, 0.54], [0.6, 0.6, 0.9, 0.9]
+        iou = 0.4 / 0.44
+        average = [0.1, 0.1, 0.5, 0.52]
+        iou_average = [0.1, 0.1, 0.5, (0.5 + 0.54 * iou) / (1 + iou)]
+        iou_average_reversed = [0.1, 0.1, 0.5, (0.54 + 0.5 * iou) / (1 + iou)]
+        for method, fused in (
+            (weighted_boxes_fusion, [average]),
+            (weighted_boxes_fusion_experimental, [average]),
+            # weighted by the overlap with the first box, and equal scores have no fixed order
+            (non_maximum_weighted, [iou_average, iou_average_reversed]),
+        ):
+            with self.subTest(method=method.__name__):
+                boxes, scores, labels = method([[a, c], [b]], [[0., 0.], [0.]], [[0, 0], [0]], iou_thr=0.5)
+                self.assertEqual(len(boxes), 2)
+                boxes = boxes[boxes[:, 0].argsort()]
+                self.assertTrue(any(np.allclose(boxes[0], f, atol=1e-6) for f in fused), boxes[0])
+                np.testing.assert_allclose(boxes[1], c, atol=1e-6)
+                np.testing.assert_array_equal(scores, [0, 0])
+
+    def test_zero_scores_keep_box_coordinates_1d_3d(self):
+        boxes, scores, _ = weighted_boxes_fusion_1d([[[0.1, 0.5]], [[0.1, 0.54]]], [[0.], [0.]], [[0], [0]], iou_thr=0.5)
+        np.testing.assert_allclose(boxes, [[0.1, 0.52]], atol=1e-6)
+        np.testing.assert_array_equal(scores, [0])
+
+        boxes, scores, _ = weighted_boxes_fusion_3d(
+            [[[0.1, 0.1, 0.1, 0.5, 0.5, 0.5]], [[0.1, 0.1, 0.1, 0.5, 0.5, 0.54]]], [[0.], [0.]], [[0], [0]], iou_thr=0.5
+        )
+        np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.1, 0.5, 0.5, 0.52]], atol=1e-6)
+        np.testing.assert_array_equal(scores, [0])
+
 
 if __name__ == "__main__":
     unittest.main()
