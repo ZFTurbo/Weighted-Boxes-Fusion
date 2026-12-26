@@ -72,6 +72,13 @@ class TestWBFRotated(unittest.TestCase):
         )
         np.testing.assert_allclose(boxes, [[0.20, 0.20, 0.10, 0.05, 0.0]])
 
+    def test_zero_scores_keep_box_coordinates(self):
+        boxes, scores, _ = weighted_boxes_fusion_rotated(
+            [[[0.50, 0.50, 0.20, 0.10, 30.0]], [[0.52, 0.50, 0.22, 0.10, 32.0]]], [[0.], [0.]], [[0], [0]], iou_thr=0.5
+        )
+        np.testing.assert_allclose(boxes, [[0.51, 0.50, 0.21, 0.10, 31.0]], atol=1e-5)
+        np.testing.assert_array_equal(scores, [0])
+
     def test_low_iou_boxes_stay_separate(self):
         boxes_list = [
             [[0.10, 0.10, 0.10, 0.05, 0.0]],

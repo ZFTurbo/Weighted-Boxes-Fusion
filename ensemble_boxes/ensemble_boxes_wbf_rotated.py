@@ -230,13 +230,16 @@ def get_weighted_box(boxes, conf_type='avg'):
     w = 0
     ref_w, ref_h, ref_angle = boxes[0][6], boxes[0][7], boxes[0][8]
     sum_cx = sum_cy = sum_w = sum_h = sum_angle = 0.0
+    # Boxes are sorted by score. If the best score is zero, all of them are: average them equally
+    all_zero = boxes[0][1] == 0
     for b in boxes:
         bw, bh, bangle = align_to_reference(b[6], b[7], b[8], ref_w, ref_h, ref_angle)
-        sum_cx += b[1] * b[4]
-        sum_cy += b[1] * b[5]
-        sum_w += b[1] * bw
-        sum_h += b[1] * bh
-        sum_angle += b[1] * bangle
+        weight = 1.0 if all_zero else b[1]
+        sum_cx += weight * b[4]
+        sum_cy += weight * b[5]
+        sum_w += weight * bw
+        sum_h += weight * bh
+        sum_angle += weight * bangle
         conf += b[1]
         conf_list.append(b[1])
         w += b[2]
@@ -247,11 +250,12 @@ def get_weighted_box(boxes, conf_type='avg'):
         box[1] = np.array(conf_list).max()
     box[2] = w
     box[3] = -1  # model index field is retained for consistency but is not used.
-    fused_w, fused_h, fused_angle = sum_w / conf, sum_h / conf, sum_angle / conf
+    total = len(boxes) if all_zero else conf
+    fused_w, fused_h, fused_angle = sum_w / total, sum_h / total, sum_angle / total
     # Back to le90: w is the long edge, angle in [-90, 90)
     if fused_w < fused_h:
         fused_w, fused_h, fused_angle = fused_h, fused_w, fused_angle + 90
-    box[4:9] = [sum_cx / conf, sum_cy / conf, fused_w, fused_h, wrap_angle(fused_angle)]
+    box[4:9] = [sum_cx / total, sum_cy / total, fused_w, fused_h, wrap_angle(fused_angle)]
     return box
 
 

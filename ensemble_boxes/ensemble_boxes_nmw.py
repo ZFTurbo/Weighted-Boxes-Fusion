@@ -118,9 +118,11 @@ def get_weighted_box(boxes):
     box = np.zeros(6, dtype=np.float32)
     best_box = boxes[0]
     conf = 0
+    # Boxes are sorted by score. If the best score is zero, all of them are: weight by IoU only
+    all_zero = best_box[1] == 0
     for b in boxes:
         iou = bb_intersection_over_union(b[2:], best_box[2:])
-        weight = b[1] * iou
+        weight = iou if all_zero else b[1] * iou
         box[2:] += (weight * b[2:])
         conf += weight
     box[0] = best_box[0]

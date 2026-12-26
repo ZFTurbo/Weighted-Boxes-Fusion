@@ -126,7 +126,11 @@ def get_weighted_box(boxes, conf_type='avg'):
         box[1] = np.maximum.reduce(conf_list)
     box[2] = w
     box[3] = -1 # model index field is retained for consistency but is not used.
-    coords /= conf
+    if conf == 0:
+        # All scores are zero, so there is nothing to weight by: average the coordinates equally
+        coords[:] = np.mean([b[4:] for b in boxes], axis=0)
+    else:
+        coords /= conf
     return box
 
 
