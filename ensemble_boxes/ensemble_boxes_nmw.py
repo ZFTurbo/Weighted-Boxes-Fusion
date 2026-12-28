@@ -10,10 +10,11 @@ http://openaccess.thecvf.com/content_ICCV_2017_workshops/papers/w14/Zhou_CAD_Sca
 import warnings
 import numpy as np
 from .ensemble_boxes_wbf import drop_zero_weight_models
-from numba import jit
+from numba import njit
+from ._fusion import can_accumulate, match_threshold, prefilter_arrays
 
 
-@jit(nopython=True)
+@njit(inline='always')
 def bb_intersection_over_union(A, B):
     xA = max(A[0], B[0])
     yA = max(A[1], B[1])
@@ -35,6 +36,10 @@ def bb_intersection_over_union(A, B):
 
 
 def prefilter_boxes(boxes, scores, labels, weights, thr):
+    filtered = prefilter_arrays(boxes, scores, labels, weights, thr, 2)
+    if filtered is not None:
+        return filtered
+
     # Create dict with boxes stored by its label
     new_boxes = dict()
     for t in range(len(boxes)):
@@ -144,6 +149,37 @@ def find_matching_box(boxes_list, new_box, match_iou):
     return best_index, best_iou
 
 
+@njit(cache=True)
+def _cluster_nmw(boxes, threshold, anchors, totals, out):
+    """Match one label against fixed anchors and accumulate in score order."""
+    count = 0
+    for j in range(len(boxes)):
+        row = boxes[j]
+        best, best_iou = -1, threshold
+        for i in range(count):
+            iou = bb_intersection_over_union(row[2:], boxes[anchors[i], 2:])
+            if iou > best_iou:
+                best, best_iou = i, iou
+        if best == -1:
+            # The anchor is the highest scoring member. Its self-IoU is one.
+            best, best_iou = count, 1.0
+            anchors[best] = j
+            out[best, 0] = row[0]
+            out[best, 1] = row[1]
+            count += 1
+
+        # As in get_weighted_box, only the running coordinates round to float32.
+        weight = row[1] * best_iou
+        totals[best] += weight
+        for k in range(2, out.shape[1]):
+            out[best, k] += weight * row[k]
+
+    for i in range(count):
+        for k in range(2, out.shape[1]):
+            out[i, k] /= totals[i]
+    return count
+
+
 def non_maximum_weighted(boxes_list, scores_list, labels_list, weights=None, iou_thr=0.55, skip_box_thr=0.0):
     '''
     :param boxes_list: list of boxes predictions from each model, each box is 4 numbers. 
@@ -181,6 +217,14 @@ def non_maximum_weighted(boxes_list, scores_list, labels_list, weights=None, iou
     overall_boxes = []
     for label in filtered_boxes:
         boxes = filtered_boxes[label]
+        if can_accumulate(boxes, iou_thr):
+            anchors = np.empty(len(boxes), dtype=np.intp)
+            totals = np.zeros(len(boxes), dtype=np.float64)
+            out = np.zeros(boxes.shape, dtype=np.float32)
+            count = _cluster_nmw(boxes, match_threshold(iou_thr), anchors, totals, out)
+            overall_boxes.append(out[:count])
+            continue
+
         new_boxes = []
         main_boxes = []
 

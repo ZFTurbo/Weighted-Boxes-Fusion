@@ -5,6 +5,7 @@ __author__ = 'ZFTurbo: https://kaggle.com/zfturbo'
 import warnings
 import numpy as np
 from numba import njit
+from ._fusion import can_accumulate, confidence_divisor, prefilter_arrays, update_cluster
 
 
 def drop_zero_weight_models(boxes_list, scores_list, labels_list, weights):
@@ -25,6 +26,10 @@ def drop_zero_weight_models(boxes_list, scores_list, labels_list, weights):
 
 
 def prefilter_boxes(boxes, scores, labels, weights, thr):
+    filtered = prefilter_arrays(boxes, scores, labels, weights, thr, 2, with_model=True)
+    if filtered is not None:
+        return filtered
+
     # Create dict with boxes stored by its label
     new_boxes = dict()
 
@@ -201,6 +206,84 @@ def find_matching_box_fast(boxes_list, new_box, match_iou):
     return best_idx, best_iou
 
 
+@njit(cache=True)
+def _cluster(boxes, threshold, use_max, divisor, limit, centers, sums, counts, seen_models):
+    """Greedy matching against the current centers of one score-sorted label."""
+    size = 0
+    for row in boxes:
+        best = -1
+        best_iou = threshold
+        area = (row[6] - row[4]) * (row[7] - row[5])
+        for i in range(size):
+            other = centers[i]
+            # After a merge even the label is rounded to float32.
+            if other[0] != row[0]:
+                continue
+            width = min(other[6], row[6]) - max(other[4], row[4])
+            if width <= 0:
+                continue
+            height = min(other[7], row[7]) - max(other[5], row[5])
+            if height <= 0:
+                continue
+            intersection = width * height
+            other_area = (other[6] - other[4]) * (other[7] - other[5])
+            iou = intersection / (other_area + area - intersection)
+            if iou > best_iou:
+                best, best_iou = i, iou
+
+        if best == -1:
+            best = size
+            size += 1
+            counts[best] = 1
+            for k in range(row.size):
+                centers[best, k] = row[k]
+        else:
+            counts[best] += 1
+            center = centers[best]
+            update_cluster(sums[best], center, row, counts[best], use_max, 4, center)
+        if seen_models.shape[1]:
+            seen_models[best, int(row[3])] = True
+    if not seen_models.shape[1]:
+        for i in range(size):
+            factor = 1 if use_max else min(limit, counts[i])
+            centers[i, 1] = centers[i, 1] * factor / divisor
+    return size
+
+
+def _model_totals(seen, weights, absent):
+    # Compact in model-index order, exactly as unique(..., return_index=True)
+    # or weights[mask] would. Group by length so NumPy uses the same pairwise
+    # reduction tree and accumulator dtype, including for float16 weights.
+    if absent:
+        seen = ~seen
+    else:
+        weights = weights.astype(np.float64, copy=False)
+    # Fewer than eight terms are added serially. Zero padding then leaves
+    # the rounding order unchanged, even with repeated detections.
+    if len(weights) < 8:
+        return np.where(seen, weights, 0).sum(axis=1).astype(np.float64, copy=False)
+    lengths = seen.sum(axis=1)
+    totals = np.empty(len(seen))
+    for length in np.flatnonzero(np.bincount(lengths)):
+        take = lengths == length
+        mask = seen[take]
+        selected = np.broadcast_to(weights, mask.shape)[mask]
+        totals[take] = selected.reshape(len(mask), length).sum(axis=1)
+    return totals
+
+
+@njit(cache=True)
+def _rescale_models(centers, counts, model_totals, divisor, absent):
+    for i in range(len(centers)):
+        score = centers[i, 1]
+        if absent:
+            score = score * counts[i] / (centers[i, 2] + model_totals[i])
+        else:
+            score = score * counts[i] / centers[i, 2]
+            score = score * model_totals[i] / divisor
+        centers[i, 1] = score
+
+
 def weighted_boxes_fusion(
         boxes_list,
         scores_list,
@@ -251,22 +334,40 @@ def weighted_boxes_fusion(
     if len(filtered_boxes) == 0:
         return np.zeros((0, 4)), np.zeros((0,)), np.zeros((0,))
 
+    use_max = conf_type == 'max'
+    absent = conf_type == 'absent_model_aware_avg'
+    track_models = absent or conf_type == 'box_and_model_avg'
+    divisor = confidence_divisor(weights, use_max, absent)
     overall_boxes = []
     for label in filtered_boxes:
         boxes = filtered_boxes[label]
+        if divisor is not None and can_accumulate(boxes, iou_thr):
+            counts = np.empty(len(boxes), dtype=np.intp)
+            seen = np.zeros((len(boxes), len(weights) if track_models else 0), dtype=bool)
+            centers = np.empty_like(boxes)
+            limit = len(boxes) if allows_overflow else len(weights)
+            size = _cluster(boxes, float(iou_thr), use_max, divisor, limit,
+                            centers, np.empty_like(boxes), counts, seen)
+            if track_models:
+                totals = _model_totals(seen[:size], weights, absent)
+                _rescale_models(centers[:size], counts, totals, divisor, absent)
+            overall_boxes.append(centers[:size])
+            continue
+
         new_boxes = []
-        weighted_boxes = np.empty((0, 8))
+        weighted_boxes = np.empty((len(boxes), 8), dtype=np.float64)
 
         # Clusterize boxes
-        for j in range(0, len(boxes)):
-            index, best_iou = find_matching_box_fast(weighted_boxes, boxes[j], iou_thr)
-
+        for row in boxes:
+            index, _ = find_matching_box_fast(weighted_boxes[:len(new_boxes)], row, iou_thr)
             if index != -1:
-                new_boxes[index].append(boxes[j])
-                weighted_boxes[index] = get_weighted_box(new_boxes[index], conf_type)
+                members = new_boxes[index]
+                members.append(row)
+                weighted_boxes[index] = get_weighted_box(members, conf_type)
             else:
-                new_boxes.append([boxes[j].copy()])
-                weighted_boxes = np.vstack((weighted_boxes, boxes[j].copy()))
+                weighted_boxes[len(new_boxes)] = row
+                new_boxes.append([row])
+        weighted_boxes = weighted_boxes[:len(new_boxes)]
 
         # Rescale confidence based on number of models and boxes
         for i in range(len(new_boxes)):
