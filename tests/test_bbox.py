@@ -399,6 +399,35 @@ class TestWBF(unittest.TestCase):
         np.testing.assert_allclose(first_scores, [0.6, 0.225])
         np.testing.assert_allclose(second_scores, first_scores)
         
+    def test_nms_zero_weight_models_match_omitted_models(self):
+        boxes = [
+            [[0.6, 0.6, 0.8, 0.8]],
+            [[0.1, 0.1, 0.5, 0.5]],
+            [[0.12, 0.12, 0.52, 0.52]],
+            [[0.7, 0.7, 0.9, 0.9]],
+        ]
+        scores = [[0.99], [0.8], [0.7], [0.98]]
+        labels = [[2], [1], [1], [3]]
+        for method in (1, 2, 3):
+            with self.subTest(method=method):
+                # With a permissive soft-NMS threshold, keeping a prediction
+                # at zero confidence is not the same as omitting it.
+                expected = nms_method(boxes[1:3], scores[1:3], labels[1:3],
+                                      weights=[2, 1], method=method, thresh=-1)
+                actual = nms_method(boxes, scores, labels,
+                                    weights=[0, 2, 1, 0], method=method, thresh=-1)
+                for result, reference in zip(actual, expected):
+                    np.testing.assert_array_equal(result, reference)
+
+    def test_nms_all_zero_weights_return_empty(self):
+        boxes = [[[0.1, 0.1, 0.5, 0.5]], [[0.6, 0.6, 0.8, 0.8]]]
+        scores = [[0.8], [0.7]]
+        labels = [[1], [2]]
+        for method in (1, 2, 3):
+            with self.subTest(method=method), np.errstate(divide='raise', invalid='raise'):
+                result = nms_method(boxes, scores, labels, weights=[0, 0], method=method)
+                self.assertEqual(tuple(array.shape for array in result), ((0, 4), (0,), (0,)))
+
     def test_soft_nms_integer_scores_keep_fractional_decay(self):
         # Both predictions are initially certain. IoU = 3/4, so the second
         # confidence stays above the threshold for both decay methods.

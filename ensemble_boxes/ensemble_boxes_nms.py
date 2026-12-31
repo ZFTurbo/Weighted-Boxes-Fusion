@@ -4,6 +4,8 @@ __author__ = 'ZFTurbo: https://kaggle.com/zfturbo'
 import numpy as np
 from numba import jit
 
+from .ensemble_boxes_wbf import drop_zero_weight_models
+
 
 def prepare_boxes(boxes, scores, labels):
     result_boxes = boxes.copy()
@@ -200,6 +202,7 @@ def nms_method(boxes, scores, labels, method=3, iou_thr=0.5, sigma=0.5, thresh=0
     :param sigma: Sigma value for SoftNMS
     :param thresh: threshold for boxes to keep (important for SoftNMS)
     :param weights: list of weights for each model. Default: None, which means weight == 1 for each model
+        A zero weight excludes the model from suppression.
 
     :return: boxes: boxes coordinates (Order of boxes: x1, y1, x2, y2). 
     :return: scores: confidence scores
@@ -211,7 +214,9 @@ def nms_method(boxes, scores, labels, method=3, iou_thr=0.5, sigma=0.5, thresh=0
         if len(boxes) != len(weights):
             print('Incorrect number of weights: {}. Must be: {}. Skip it'.format(len(weights), len(boxes)))
         else:
-            weights = np.array(weights)
+            boxes, scores, labels, weights = drop_zero_weight_models(
+                boxes, scores, labels, np.array(weights)
+            )
             # Scale copies, the caller's lists must stay as they are
             scores = [(np.array(scores[i]) * weights[i]) / weights.sum() for i in range(len(weights))]
 
