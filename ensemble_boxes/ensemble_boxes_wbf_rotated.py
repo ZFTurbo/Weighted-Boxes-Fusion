@@ -329,7 +329,7 @@ def weighted_boxes_fusion_rotated(
         Detectron2 RotatedBoxes (degrees, counter-clockwise): pass as is
         OpenCV minAreaRect (degrees): pass as is
     and normalize cx, cy, w, h to [0; 1] by a single scale (i.e. max (w,h), see above).
-    :param scores_list: list of scores for each model
+    :param scores_list: list of scores for each model. We expect scores in range [0; 1]
     :param labels_list: list of labels for each model
     :param weights: list of weights for each model. Default: None, which means weight == 1 for each model
     :param iou_thr: rotated IoU value for boxes to be a match
@@ -339,7 +339,8 @@ def weighted_boxes_fusion_rotated(
         'max': maximum value,
         'box_and_model_avg': box and model wise hybrid weighted average,
         'absent_model_aware_avg': weighted average that takes into account the absent model.
-    :param allows_overflow: false if we want confidence score not exceed 1.0
+    :param allows_overflow: false if we want confidence score not exceed 1.0.
+    With conf_type='avg' larger scores are cut to 1.0
 
     :return: boxes: boxes coordinates (Order: cx, cy, w, h, angle[degrees]).
     :return: scores: confidence scores

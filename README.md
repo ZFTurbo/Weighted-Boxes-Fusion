@@ -21,6 +21,8 @@ Python 3.*, Numpy, Numba
 
 Coordinates for boxes expected to be normalized e.g in range [0; 1]. Order: x1, y1, x2, y2. 
 
+Confidence scores expected to be in range [0; 1] too. If your scores are in percents, divide them by 100: WBF functions with default parameters cut fused scores above 1 to 1.
+
 Example of boxes ensembling for 2 models below. 
 * First model predicts 5 boxes, second model predicts 4 boxes.
 * Confidence scores for each box model 1: [0.9, 0.8, 0.2, 0.4, 0.7]

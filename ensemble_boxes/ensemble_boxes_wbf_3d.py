@@ -163,13 +163,14 @@ def weighted_boxes_fusion_3d(boxes_list, scores_list, labels_list, weights=None,
     :param boxes_list: list of boxes predictions from each model, each box is 6 numbers.
     It has 3 dimensions (models_number, model_preds, 6)
     Order of boxes: x1, y1, z1, x2, y2 z2. We expect float normalized coordinates [0; 1]
-    :param scores_list: list of scores for each model
+    :param scores_list: list of scores for each model. We expect scores in range [0; 1]
     :param labels_list: list of labels for each model
     :param weights: list of weights for each model. Default: None, which means weight == 1 for each model
     :param iou_thr: IoU value for boxes to be a match
     :param skip_box_thr: exclude boxes with score lower than this variable
     :param conf_type: how to calculate confidence in weighted boxes. 'avg': average value, 'max': maximum value
-    :param allows_overflow: false if we want confidence score not exceed 1.0
+    :param allows_overflow: false if we want confidence score not exceed 1.0.
+    With conf_type='avg' larger scores are cut to 1.0
 
     :return: boxes: boxes coordinates (Order of boxes: x1, y1, z1, x2, y2, z2).
     :return: scores: confidence scores

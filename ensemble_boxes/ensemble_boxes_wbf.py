@@ -224,7 +224,7 @@ def weighted_boxes_fusion(
     :param boxes_list: list of boxes predictions from each model, each box is 4 numbers.
     It has 3 dimensions (models_number, model_preds, 4)
     Order of boxes: x1, y1, x2, y2. We expect float normalized coordinates [0; 1]
-    :param scores_list: list of scores for each model
+    :param scores_list: list of scores for each model. We expect scores in range [0; 1]
     :param labels_list: list of labels for each model
     :param weights: list of weights for each model. Default: None, which means weight == 1 for each model
     :param iou_thr: IoU value for boxes to be a match
@@ -234,7 +234,8 @@ def weighted_boxes_fusion(
         'max': maximum value,
         'box_and_model_avg': box and model wise hybrid weighted average,
         'absent_model_aware_avg': weighted average that takes into account the absent model.
-    :param allows_overflow: false if we want confidence score not exceed 1.0
+    :param allows_overflow: false if we want confidence score not exceed 1.0.
+    With conf_type='avg' larger scores are cut to 1.0
 
     :return: boxes: boxes coordinates (Order of boxes: x1, y1, x2, y2).
     :return: scores: confidence scores
