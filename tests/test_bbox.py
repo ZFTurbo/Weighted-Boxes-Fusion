@@ -1,4 +1,5 @@
 import unittest
+import warnings
 import numpy as np
 from ensemble_boxes import *
 
@@ -639,6 +640,29 @@ class TestWBF(unittest.TestCase):
 
         boxes, _, _ = weighted_boxes_fusion_experimental([[], []], [[], []], [[], []])
         self.assertEqual(boxes.shape, (0, 4))
+
+    def test_experimental_iou_thr_one_keeps_every_box(self):
+        # IoU can't be greater than 1, so nothing is merged, not even equal boxes
+        a, b = [0.1, 0.1, 0.5, 0.5], [0.6, 0.6, 0.9, 0.9]
+        for conf_type in ('avg', 'max', 'box_and_model_avg', 'absent_model_aware_avg'):
+            with self.subTest(conf_type=conf_type):
+                args = [[a, b], [a]], [[0.9, 0.8], [0.7]], [[0, 1], [0]]
+                expected = weighted_boxes_fusion(*args, iou_thr=1.0, conf_type=conf_type)
+                result = weighted_boxes_fusion_experimental(*args, iou_thr=1.0, conf_type=conf_type)
+                self.assertEqual(len(result[0]), 3)
+                for r, e in zip(result, expected):
+                    np.testing.assert_allclose(r, e, atol=1e-6)
+
+    def test_experimental_skip_checks_keeps_zero_area_boxes(self):
+        a, line, point = [0.1, 0.1, 0.5, 0.5], [0.3, 0.3, 0.3, 0.5], [0.7, 0.7, 0.7, 0.7]
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            boxes, scores, labels = weighted_boxes_fusion_experimental(
+                [[a, line, point]], [[0.9, 0.8, 0.7]], [[0, 0, 1]], skip_checks=True
+            )
+        np.testing.assert_allclose(boxes, [a, line, point], atol=1e-6)
+        np.testing.assert_allclose(scores, [0.9, 0.8, 0.7], rtol=1e-6)
+        np.testing.assert_array_equal(labels, [0, 0, 1])
 
 
 if __name__ == "__main__":

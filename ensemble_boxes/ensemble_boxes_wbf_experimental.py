@@ -117,7 +117,9 @@ def get_iou_matrix(boxes):
     boxArea = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
     sumArea = get_each_vs_each(boxArea, np.add)
 
-    iou_matrix = interArea / (sumArea - interArea)
+    unionArea = sumArea - interArea
+    # IoU of two boxes with zero area is 0 (they are possible with skip_checks=True)
+    iou_matrix = np.divide(interArea, unionArea, out=np.zeros_like(unionArea), where=unionArea != 0)
     return iou_matrix
 
 
@@ -188,14 +190,16 @@ def weighted_boxes_fusion_experimental(
         weighted_boxes = []
 
         # Find all IoUs
-        iou_matrix = get_iou_matrix(boxes[:, 4:])
+        matches = get_iou_matrix(boxes[:, 4:]) > iou_thr
+        # A box always belongs to its own cluster, even if its IoU with itself doesn't exceed iou_thr
+        np.fill_diagonal(matches, True)
 
         # Clusterize boxes first
         used_locations = set()
         for j in range(0, len(boxes)):
             if j in used_locations:
                 continue
-            locations = np.where(iou_matrix[j] > iou_thr)[0]
+            locations = np.where(matches[j])[0]
             set_loc = set(locations)
             locations = list(set_loc - used_locations)
             bs = boxes[locations]
