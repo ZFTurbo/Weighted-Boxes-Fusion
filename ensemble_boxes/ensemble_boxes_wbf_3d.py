@@ -168,7 +168,7 @@ def find_matching_box(boxes_list, new_box, match_iou):
     return best_index, best_iou
 
 
-@njit(cache=True)
+@njit
 def _fuse_3d(boxes, threshold, use_max, limit, divisor, round_product,
              centers, sums, counts, volumes):
     """Cluster one label. Only merged rows and their volumes round to float32."""

@@ -1,4 +1,9 @@
-"""Common fast paths for axis-aligned boxes."""
+"""Common fast paths for axis-aligned boxes.
+
+The kernels built on this module do not use numba's cache=True: it makes the import fail when
+there is no writable cache directory, and it does not notice changes in functions inlined from
+another file.
+"""
 
 import numpy as np
 from numba import njit
