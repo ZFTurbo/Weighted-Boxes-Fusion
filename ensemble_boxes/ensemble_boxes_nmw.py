@@ -151,7 +151,7 @@ def find_matching_box(boxes_list, new_box, match_iou):
     return best_index, best_iou
 
 
-@njit(cache=True)
+@njit
 def _cluster_nmw(boxes, threshold, anchors, totals, out):
     """Match one label against fixed anchors and accumulate in score order."""
     count = 0

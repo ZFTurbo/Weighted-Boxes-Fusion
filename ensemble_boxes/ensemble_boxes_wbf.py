@@ -219,7 +219,7 @@ def find_matching_box_fast(boxes_list, new_box, match_iou):
     return best_idx, best_iou
 
 
-@njit(cache=True)
+@njit
 def _cluster(boxes, threshold, use_max, divisor, limit, centers, sums, counts, seen_models):
     """Greedy matching against the current centers of one score-sorted label."""
     size = 0
@@ -285,7 +285,7 @@ def _model_totals(seen, weights, absent):
     return totals
 
 
-@njit(cache=True)
+@njit
 def _rescale_models(centers, counts, model_totals, divisor, absent):
     for i in range(len(centers)):
         score = centers[i, 1]
