@@ -6,6 +6,8 @@ import warnings
 import numpy as np
 from .ensemble_boxes_wbf import _sort_and_cap_scores, drop_zero_weight_models
 from numba import jit
+from numba import njit
+from ._fusion import can_accumulate, confidence_divisor, match_threshold, prefilter_arrays, update_cluster
 
 
 @jit(nopython=True)
@@ -30,6 +32,10 @@ def bb_intersection_over_union_3d(A, B) -> float:
 
 
 def prefilter_boxes(boxes, scores, labels, weights, thr):
+    filtered = prefilter_arrays(boxes, scores, labels, weights, thr, 3)
+    if filtered is not None:
+        return filtered
+
     # Create dict with boxes stored by its label
     new_boxes = dict()
 
@@ -162,6 +168,60 @@ def find_matching_box(boxes_list, new_box, match_iou):
     return best_index, best_iou
 
 
+@njit(cache=True)
+def _fuse_3d(boxes, threshold, use_max, limit, divisor, round_product,
+             centers, sums, counts, volumes):
+    """Cluster one label. Only merged rows and their volumes round to float32."""
+    size = 0
+    for row in boxes:
+        volume = (row[5] - row[2]) * (row[6] - row[3]) * (row[7] - row[4])
+        best, best_iou = -1, threshold
+        for i in range(size):
+            other = centers[i]
+            if other[0] != row[0]:
+                continue
+            intersection = 1.
+            for k in range(2, 5):
+                side = min(other[k + 3], row[k + 3]) - max(other[k], row[k])
+                if side <= 0:
+                    break
+                intersection *= side
+            else:
+                iou = intersection / (volumes[i] + volume - intersection)
+                if iou > best_iou:
+                    best, best_iou = i, iou
+        if best == -1:
+            for k in range(boxes.shape[1]):
+                centers[size, k] = row[k]
+            volumes[size] = volume
+            counts[size] = 1
+            size += 1
+        else:
+            counts[best] += 1
+            center = centers[best]
+            update_cluster(sums[best], center, row, counts[best], use_max, 2, center)
+            # Reuse this volume until another box changes the center.
+            extent = np.float32(1.)
+            for k in range(2, 5):
+                extent *= np.float32(center[k + 3] - center[k])
+            volumes[best] = extent
+
+    # np.array(list_of_rows) stays float32 only if every cluster merged.
+    all_merged = True
+    for i in range(size):
+        if counts[i] == 1:
+            all_merged = False
+            centers[i, 1] /= divisor
+        else:
+            factor = min(limit, counts[i])
+            # NumPy 2 rounds float32 * Python int before dividing by weights.sum().
+            score = centers[i, 1] * factor
+            if round_product:
+                score = np.float32(centers[i, 1]) * np.float32(factor)
+            centers[i, 1] = np.float32(score / divisor)
+    return size, all_merged
+
+
 def weighted_boxes_fusion_3d(boxes_list, scores_list, labels_list, weights=None, iou_thr=0.55, skip_box_thr=0.0, conf_type='avg', allows_overflow=False):
     '''
     :param boxes_list: list of boxes predictions from each model, each box is 6 numbers.
@@ -200,9 +260,22 @@ def weighted_boxes_fusion_3d(boxes_list, scores_list, labels_list, weights=None,
     if len(filtered_boxes) == 0:
         return np.zeros((0, 6)), np.zeros((0,)), np.zeros((0,))
 
+    use_max = conf_type == 'max'
+    divisor = confidence_divisor(weights, use_max)
+    round_product = isinstance(np.float32(1) * 1, np.float32)
     overall_boxes = []
     for label in filtered_boxes:
         boxes = filtered_boxes[label]
+        if divisor is not None and can_accumulate(boxes, iou_thr):
+            centers = np.empty_like(boxes)
+            volumes = np.empty(len(boxes))
+            limit = 1 if use_max else (len(boxes) if allows_overflow else len(weights))
+            size, all_merged = _fuse_3d(
+                boxes, match_threshold(iou_thr), use_max, limit, divisor, round_product,
+                centers, np.empty_like(boxes), np.empty(len(boxes), dtype=np.intp), volumes)
+            overall_boxes.append(centers[:size].astype(np.float32) if all_merged else centers[:size])
+            continue
+
         new_boxes = []
         weighted_boxes = []
 
