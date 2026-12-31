@@ -101,6 +101,14 @@ class TestWBFQuadrangle(unittest.TestCase):
         )
         np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.3, 0.1, 0.3, 0.3, 0.1, 0.3]])
 
+    def test_zero_scores_keep_box_coordinates(self):
+        a = [0.40, 0.45, 0.60, 0.45, 0.60, 0.55, 0.40, 0.55]
+        b = [0.42, 0.45, 0.62, 0.45, 0.62, 0.55, 0.42, 0.55]
+        boxes, scores, _ = weighted_boxes_fusion_quadrangle([[a], [b]], [[0.], [0.]], [[0], [0]], iou_thr=0.5)
+        corners = sorted(map(tuple, boxes[0].reshape(4, 2).round(5).tolist()))
+        np.testing.assert_allclose(corners, [(0.41, 0.45), (0.41, 0.55), (0.61, 0.45), (0.61, 0.55)], atol=1e-5)
+        np.testing.assert_array_equal(scores, [0])
+
     def test_low_iou_boxes_stay_separate(self):
         boxes_list = [
             [[0.05, 0.05, 0.15, 0.05, 0.15, 0.15, 0.05, 0.15]],

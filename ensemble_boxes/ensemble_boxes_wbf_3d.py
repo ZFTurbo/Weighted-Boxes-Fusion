@@ -139,7 +139,11 @@ def get_weighted_box(boxes, conf_type='avg'):
         box[1] = conf / len(boxes)
     elif conf_type == 'max':
         box[1] = np.array(conf_list).max()
-    box[2:] /= conf
+    if conf == 0:
+        # All scores are zero, so there is nothing to weight by: average the coordinates equally
+        box[2:] = np.mean([b[2:] for b in boxes], axis=0)
+    else:
+        box[2:] /= conf
     return box
 
 

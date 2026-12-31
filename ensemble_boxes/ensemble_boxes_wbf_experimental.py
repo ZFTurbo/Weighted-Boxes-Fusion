@@ -88,7 +88,11 @@ def get_weighted_box(
         box[1] = conf / len(boxes)
     box[2] = w
     box[3] = -1 # model index field is retained for consistency but is not used.
-    box[4:] /= conf
+    if conf == 0:
+        # All scores are zero, so there is nothing to weight by: average the coordinates equally
+        box[4:] = boxes[:, 4:].mean(axis=0)
+    else:
+        box[4:] /= conf
     return box
 
 
