@@ -16,10 +16,10 @@ def prefilter_boxes(
 ):
 
     # Concat everything
-    all_boxes = np.concatenate(boxes, axis=0)
+    # A model without predictions is usually [], which needs the (0, 4) shape to be concatenated
+    all_boxes = np.concatenate([np.reshape(b, (len(b), 4)) for b in boxes], axis=0)
     all_scores = np.expand_dims(np.concatenate(scores, axis=0), axis=1)
     all_labels = np.expand_dims(np.concatenate(labels, axis=0), axis=1)
-    unique_labels = np.unique(all_labels, return_counts=False)
 
     wp = []
     tp = []
@@ -59,7 +59,8 @@ def prefilter_boxes(
 
     # Create dict with boxes stored by its label
     new_boxes = dict()
-    for label in unique_labels:
+    # Only labels which still have boxes after filtering
+    for label in np.unique(data[:, 0]):
         cond = data[:, 0] == label
         new_boxes[label] = data[cond]
 

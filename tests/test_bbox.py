@@ -613,6 +613,33 @@ class TestWBF(unittest.TestCase):
         np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.1, 0.5, 0.5, 0.52]], atol=1e-6)
         np.testing.assert_array_equal(scores, [0])
 
+    def test_experimental_class_with_all_boxes_filtered_out(self):
+        boxes_list = [[[0.1, 0.1, 0.5, 0.5], [0.6, 0.6, 0.9, 0.9]]]
+        for scores, thr in (([0.9, 0.1], 0.3), ([0.9, 0.8], 0.85)):
+            boxes, _, labels = weighted_boxes_fusion_experimental(
+                boxes_list, [scores], [[0, 1]], skip_box_thr=thr
+            )
+            np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.5, 0.5]], atol=1e-6)
+            np.testing.assert_array_equal(labels, [0])
+
+        boxes, scores, labels = weighted_boxes_fusion_experimental(
+            boxes_list, [[0.1, 0.1]], [[0, 1]], skip_box_thr=0.3
+        )
+        self.assertEqual(boxes.shape, (0, 4))
+        self.assertEqual(len(scores), 0)
+        self.assertEqual(len(labels), 0)
+
+    def test_experimental_model_without_boxes(self):
+        boxes, scores, labels = weighted_boxes_fusion_experimental(
+            [[[0.1, 0.1, 0.5, 0.5]], []], [[0.9], []], [[0], []]
+        )
+        np.testing.assert_allclose(boxes, [[0.1, 0.1, 0.5, 0.5]], atol=1e-6)
+        np.testing.assert_allclose(scores, [0.45], rtol=1e-6)
+        np.testing.assert_array_equal(labels, [0])
+
+        boxes, _, _ = weighted_boxes_fusion_experimental([[], []], [[], []], [[], []])
+        self.assertEqual(boxes.shape, (0, 4))
+
 
 if __name__ == "__main__":
     unittest.main()
