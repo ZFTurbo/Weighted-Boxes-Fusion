@@ -202,7 +202,7 @@ def nms_method(boxes, scores, labels, method=3, iou_thr=0.5, sigma=0.5, thresh=0
     :param sigma: Sigma value for SoftNMS
     :param thresh: threshold for boxes to keep (important for SoftNMS)
     :param weights: list of weights for each model. Default: None, which means weight == 1 for each model
-        A zero weight excludes the model from suppression.
+        Models with zero weight are ignored, their boxes are not returned.
 
     :return: boxes: boxes coordinates (Order of boxes: x1, y1, x2, y2). 
     :return: scores: confidence scores
