@@ -4,7 +4,7 @@ __author__ = 'TatiGabru: https://kaggle.com/blondinka'
 
 import warnings
 import numpy as np
-from .ensemble_boxes_wbf import drop_zero_weight_models
+from .ensemble_boxes_wbf import _sort_and_cap_scores, drop_zero_weight_models
 
 
 # Longest edge a rotated box can have in a normalized image: the diagonal
@@ -418,7 +418,7 @@ def weighted_boxes_fusion_rotated(
                 weighted_boxes[i, 1] = weighted_boxes[i, 1] * len(clustered_boxes) / weights.sum()
         overall_boxes.append(weighted_boxes)
     overall_boxes = np.concatenate(overall_boxes, axis=0)
-    overall_boxes = overall_boxes[overall_boxes[:, 1].argsort()[::-1]]
+    overall_boxes = _sort_and_cap_scores(overall_boxes, conf_type, allows_overflow)
     boxes = overall_boxes[:, 4:]
     scores = overall_boxes[:, 1]
     labels = overall_boxes[:, 0]
