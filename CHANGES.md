@@ -1,6 +1,28 @@
 # Release notes
 All notable changes to this project will be documented in this file.
 
+## v1.0.12
+
+Some fused scores differ from v1.0.11, see "Changed results". Check your score thresholds after the update.
+
+### Changed results
+
+- WBF functions with `conf_type='avg'` and `allows_overflow=False` (the defaults) cut fused scores above 1 to 1. Before, repeated detections from a model with a large weight could give a higher score. Scores are expected in range [0; 1]: if yours are in percents, divide them by 100. [#89](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/89), [#94](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/94)
+- Models with zero weight are ignored in all methods, as if they were not passed. NMS and Soft-NMS could return their boxes, and WBF and NMW could return `NaN` coordinates. [#82](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/82), [#88](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/88), [#93](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/93)
+- `weighted_boxes_fusion_3d` with `conf_type='max'` divides the score by the largest weight, like the 2D version. Scores could be above 1 before. [#85](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/85)
+- `weighted_boxes_fusion_3d` with `conf_type='avg'` doesn't depend on the scale of the weights: `[2, 1]` and `[0.2, 0.1]` give the same scores. [#87](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/87)
+- Soft-NMS keeps fractional decayed scores if the input scores are integers. [#84](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/84)
+
+### Fixed
+
+- WBF and NMW return correct coordinates instead of `NaN` if all scores in a cluster are zero. [#90](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/90)
+- NMS and Soft-NMS accept `float16` boxes and scores. [#83](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/83)
+- `weighted_boxes_fusion_experimental` doesn't fail with `conf_type='max'` [#86](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/86), when a model or a label has no boxes [#92](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/92), with `iou_thr=1.0`, or with zero area boxes and `skip_checks=True` [#96](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/96).
+
+### Performance
+
+- Speed up `weighted_boxes_fusion`, `weighted_boxes_fusion_3d` and `non_maximum_weighted` with vectorized input checks and Numba-compiled clustering. For 5 models with 100 boxes each: 2D WBF 2.6 -> 0.26 ms, 3D WBF 12 -> 0.26 ms, NMW 14 -> 0.22 ms. The first call in every process incurs JIT compilation (up to 0.7 sec per function). Labels which have boxes with zero scores use the previous, slower code. [#91](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/91), [#95](https://github.com/ZFTurbo/Weighted-Boxes-Fusion/pull/95)
+
 ## v1.0.11
 
 ### Added
